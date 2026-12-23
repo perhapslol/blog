@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Excel 公式练习台</title>
+<style>
+  :root{
+    --excel-green:#217346; --excel-green-dark:#185c37;
+    --grid:#d9d9d9; --head:#f3f3f3; --target:#e2f0d9; --target-border:#70ad47;
+    --ink:#1f1f1f; --muted:#767676; --red:#c4302b; --blue:#2b579a; --amber:#9c6500;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Microsoft YaHei","Noto Sans SC",Arial,sans-serif;background:#f0f2f5;color:var(--ink);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  /* 标题栏 */
+  .titlebar{background:linear-gradient(90deg,var(--excel-green-dark),var(--excel-green));color:#fff;padding:10px 18px;display:flex;align-items:center;gap:14px}
+  .titlebar .logo{
+    width:28px;height:28px;border-radius:4px;overflow:hidden;flex:none;
+    background:#fff;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.25);
+  }
+  .titlebar .logo svg{display:block;width:100%;height:100%}
+  .titlebar h1{font-size:15px;font-weight:600;flex:1}
+  .titlebar .meta{font-size:12px;opacity:.9}
+  .ribbon{background:#fff;border-bottom:1px solid #e5e5e5;padding:6px 18px;display:flex;gap:18px;font-size:12px;color:#b8b8b8}
+  .ribbon span{cursor:default}
+  .ribbon b{color:var(--excel-green);font-weight:600}
+  .ribbon span.off{color:#c9c9c9;opacity:.75}
+  /* 三栏主体 */
+  .main{flex:1;display:flex;min-height:0}
+  .col-left{width:300px;border-right:1px solid #e5e5e5;background:#fff;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+  .col-mid{flex:1;display:flex;flex-direction:column;min-width:0}
+  .col-right{width:372px;border-left:1px solid #e5e5e5;background:#fff;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+  /* 公式栏（中栏顶部） */
+  .formula-bar{background:#fff;border-bottom:1px solid var(--grid);padding:6px 16px;display:flex;align-items:center;gap:10px}
+  .fx{width:24px;text-align:center;color:var(--blue);font-style:italic;font-weight:700}
+  .addr{width:70px;border:1px solid var(--grid);border-radius:3px;text-align:center;font-size:12px;color:var(--muted);padding:4px 0;background:#fafafa}
+  .cand{flex:1;position:relative}
+  .formula-input{width:100%;border:1px solid var(--grid);border-radius:3px;padding:6px 10px;font-family:Consolas,monospace;font-size:14px;outline:none;ime-mode:inactive}
+  .formula-input:focus{border-color:var(--excel-green);box-shadow:0 0 0 2px rgba(33,115,70,.15)}
+  .cand-list{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid var(--grid);border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.12);z-index:20;display:none;max-height:160px;overflow:auto}
+  .cand-list.show{display:block}
+  .cand-list div{padding:7px 10px;font-family:Consolas,monospace;font-size:13px;cursor:pointer}
+  .cand-list div:hover{background:#eef3fb}
+  .cand-list div.active{background:#eef3fb}
+  /* 表格 */
+  .sheet-wrap{flex:1;padding:16px;display:flex;flex-direction:column;min-width:0}
+  .sheet{background:#fff;border:1px solid var(--grid);border-radius:6px;overflow:auto;flex:1}
+  table.grid{border-collapse:collapse;width:100%;font-size:13px;user-select:none}
+  table.grid th,table.grid td{border:1px solid var(--grid);height:30px;min-width:90px;padding:0 8px}
+  table.grid td.sel{background:#c6e0f5 !important}
+  table.grid .corner{background:var(--head);border:1px solid var(--grid)}
+  table.grid .col-head{background:var(--head);text-align:center;color:var(--muted);font-size:12px}
+  table.grid .row-head{background:var(--head);text-align:center;color:var(--muted);font-size:12px;width:36px}
+  table.grid td.num{text-align:right;font-family:Consolas,monospace}
+  table.grid td.text{text-align:left}
+  table.grid td.target{background:var(--target);border:2px solid var(--target-border);font-weight:700;color:var(--excel-green-dark)}
+  /* 通用组件 */
+  .badge-row{display:flex;flex-direction:column;gap:10px}
+  .meta-row{display:flex;align-items:center;gap:8px}
+  .meta-lab{font-size:12px;color:var(--muted);width:64px;flex:none}
+  .badge{font-size:12px;padding:3px 10px;border-radius:12px}
+  .lv1{background:#e2f0d9;color:var(--excel-green-dark)}
+  .lv2{background:#fff2cc;color:var(--amber)}
+  .lv3{background:#fce4ec;color:#ad1457}
+  .cat{background:#eef3fb;color:var(--blue)}
+  .fn-tag{font-family:Consolas,monospace;font-weight:700;color:var(--excel-green)}
+  .task{font-size:15px;line-height:1.7;background:#f7f9fc;border-left:3px solid var(--excel-green);padding:12px 14px;border-radius:0 6px 6px 0}
+  .syntax{font-family:Consolas,monospace;font-size:12.5px;background:#f7f9fc;border:1px dashed #b9d4c4;border-radius:6px;padding:8px 12px;color:var(--excel-green-dark)}
+  .syntax .lab{font-family:"Microsoft YaHei",sans-serif;color:var(--muted);font-size:11px;margin-right:6px}
+  .hint-box{font-size:12.5px;color:var(--muted);line-height:1.6;display:none}
+  .hint-box.show{display:block}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+  button{border:none;border-radius:5px;padding:8px 16px;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn-primary{background:var(--excel-green);color:#fff}
+  .btn-primary:hover{background:var(--excel-green-dark)}
+  .btn-ghost{background:#f2f2f2;color:var(--ink)}
+  .progress-line{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+  .score{font-weight:700;color:var(--excel-green)}
+  /* 右栏分区 */
+  .sec{background:#fafbfc;border:1px solid #eee;border-radius:8px;padding:12px 14px}
+  .sec h3{font-size:12px;color:var(--muted);margin-bottom:10px;font-weight:600;letter-spacing:.5px}
+  .tokens{font-family:Consolas,monospace;font-size:13.5px;line-height:2;word-break:break-all}
+  .tk{padding:1px 3px;border-radius:3px}
+  .tk-fn{color:var(--excel-green);font-weight:700}
+  .tk-ref{color:var(--blue)}
+  .tk-str{color:var(--amber)}
+  .tk-num{color:#7030a0}
+  .tk-op{color:#595959}
+  .tk-const{color:#7030a0;font-weight:700}
+  .tk-name{color:var(--red)}
+  .tk-unk{color:var(--red);background:#fdeceb}
+  #parseParts{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  #parseParts li{font-size:12.5px;line-height:1.5}
+  #parseParts em{color:var(--muted);font-style:normal}
+  .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;margin-right:6px}
+  .p-fn{background:#e2f0d9;color:var(--excel-green-dark)}
+  .p-ref{background:#eef3fb;color:var(--blue)}
+  .p-str{background:#fff2cc;color:var(--amber)}
+  .p-num{background:#f3e8fb;color:#7030a0}
+  .p-op{background:#f2f2f2;color:#595959}
+  .dg{border-radius:6px;padding:10px 12px;font-size:13px;line-height:1.7}
+  .dg-syntax{background:#fdeceb;color:var(--red)}
+  .dg-ref{background:#eef3fb;color:var(--blue)}
+  .dg-logic{background:#fff2cc;color:var(--amber)}
+  .dg-ok{background:#e2f0d9;color:var(--excel-green-dark)}
+  .dg .ans{font-family:Consolas,monospace;margin-top:6px;color:var(--ink)}
+  .cmp{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:12.5px}
+  .cmp div{display:flex;gap:8px;align-items:baseline}
+  .cmp code{font-family:Consolas,monospace}
+  .cmp .lab{color:var(--muted);width:60px;flex:none}
+  .ph{color:var(--muted);font-size:12px}
+  .end{display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:30px}
+  .end.show{display:flex}
+  .end .big{font-size:22px;font-weight:700}
+  .end .sub{color:var(--muted)}
+  @media (max-width:1100px){
+    .main{flex-direction:column;overflow:auto}
+    .col-left,.col-right{width:100%;border:none;border-top:1px solid #e5e5e5}
+    .col-mid{min-height:320px}
+  }
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="logo" aria-label="Excel">
+    <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0" y="0" width="32" height="32" fill="#217346"/>
+      <rect x="0" y="0" width="20" height="32" fill="#185C37"/>
+      <text x="10" y="22.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif"
+            font-size="17" font-weight="700" fill="#ffffff">X</text>
+      <g fill="#ffffff" opacity=".9">
+        <rect x="22" y="7" width="7" height="1.8" rx=".9"/>
+        <rect x="22" y="12.5" width="7" height="1.8" rx=".9"/>
+        <rect x="22" y="18" width="7" height="1.8" rx=".9"/>
+        <rect x="22" y="23.5" width="7" height="1.8" rx=".9"/>
+      </g>
+    </svg>
+  </div>
+  <h1>Excel 公式练习台</h1>
+  <div class="meta" id="meta">进度 0 / 0 · 答对 0</div>
+</div>
+<div class="ribbon">
+  <span><b>开始</b></span><span class="off">插入</span><span class="off">页面布局</span><span><b>公式</b></span><span class="off">数据</span><span class="off">审阅</span><span class="off">视图</span>
+</div>
+
+<div class="main">
+  <!-- 左栏：题目 + 语法 + 操作 -->
+  <div class="col-left">
+    <div class="progress-line">
+      <span>第 <span id="qIdx">1</span> 题 / 共 <span id="qTotal">0</span> 题</span>
+      <span>正确率 <span class="score" id="score">0%</span></span>
+    </div>
+    <div class="badge-row">
+      <div class="meta-row"><span class="meta-lab">难度</span><span class="badge" id="lvBadge">入门</span></div>
+      <div class="meta-row"><span class="meta-lab">类别</span><span class="badge cat" id="catBadge">统计</span></div>
+      <div class="meta-row"><span class="meta-lab">考察函数</span><span class="fn-tag" id="fnTag">SUM</span></div>
+    </div>
+    <div class="task" id="task"></div>
+    <div class="syntax" id="syntaxBox"></div>
+    <div class="hint-box" id="hintBox"></div>
+    <div class="btns">
+      <button class="btn-primary" id="checkBtn">检查答案 (Enter)</button>
+      <button class="btn-primary" id="nextBtn" style="display:none">下一题 →</button>
+      <button class="btn-ghost" id="hintBtn">提示</button>
+      <button class="btn-ghost" id="skipBtn">跳过此题</button>
+    </div>
+  </div>
+
+  <!-- 中栏：公式栏 + 表格 -->
+  <div class="col-mid">
+    <div class="formula-bar">
+      <div class="fx">fx</div>
+      <div class="addr" id="addrBox">B7</div>
+      <div class="cand">
+        <input class="formula-input" id="formulaInput" placeholder="在此输入公式，以 = 开头，例如 =SUM(B2:B6)" autocomplete="off" spellcheck="false" autocapitalize="none">
+        <div class="cand-list" id="candList"></div>
+      </div>
+    </div>
+    <div class="sheet-wrap">
+      <div class="sheet"><table class="grid" id="grid"></table></div>
+    </div>
+  </div>
+
+  <!-- 右栏：解析 / 诊断 / 历史 -->
+  <div class="col-right">
+    <div class="sec">
+      <h3>🔍 输入实时解析</h3>
+      <div class="tokens" id="parseTokens"><span class="ph">输入公式后，这里实时拆解函数、区域、参数与运算符</span></div>
+      <ul id="parseParts"></ul>
+    </div>
+    <div class="sec">
+      <h3>🩺 错误诊断</h3>
+      <div id="diagnosis"><span class="ph">提交后只显示当前这处问题：结构 / 引用 / 逻辑</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="end" id="endScreen">
+  <div class="big" id="endTitle">练习完成！</div>
+  <div class="sub" id="endSub"></div>
+  <button class="btn-primary" id="restartBtn">再练一轮</button>
+</div>
+
+<script>
+/* ================= 示例数据 ================= */
+const DATA = {
+  score: [["姓名", "语文", "数学"], ["张三", 88, 76], ["李四", 72, 85], ["王五", 59, 68], ["赵六", 90, 88], ["孙七", 45, 51]],
+  sales: [["部门", "类别", "销售额"], ["销售一部", "电视", 1200], ["销售二部", "手机", 800], ["销售一部", "电视", 1500], ["销售一部", "手机", 900], ["销售二部", "电视", 1100]],
+  emp: [["工号", "姓名", "部门", "工资"], ["A001", "张三", "销售一部", 8500], ["A002", "李四", "销售二部", 9200], ["A003", "王五", "销售一部", 7800], ["A004", "赵六", "销售三部", 12000], ["A005", "孙七", "销售一部", 6600]],
+  text: [["编号", "姓名"], ["ZH-001", "张三"], ["ZH-002", "李四"], ["ZH-003", "王五"]],
+  num: [["数值"], [3.1416], [-6.8584], [99.995], [12], [0.678]],
+  date: [["下单日期", "发货日期"], ["2026-01-05", "2026-01-20"], ["2026-02-02", "2026-02-10"], ["2026-03-11", "2026-03-15"], ["2026-03-28", "2026-04-02"]],
+  qty: [["商品", "数量", "单价"], ["电视", 2, 8.5], ["手机", 3, 12], ["耳机", 5, 6], ["充电器", 4, 20], ["音箱", 1, 7]],
+  mail: [["邮箱"], ["zhang.san@corp.com"]],
+  phone: [["手机号"], ["13812345678"]],
+  stock: [["编号"], ["  ZH-001  "]]
+};
+
+/* ================= 题库 ================= */
+const BANK = [
+  {lv:1,cat:"统计",fn:"SUM",title:"求 B 列语文成绩的合计。",hint:"=SUM(区域)。",data:DATA.score,answer:"=SUM(B2:B6)",explain:"SUM 对区域内所有数字求和，忽略文本和空单元格。"},
+  {lv:1,cat:"统计",fn:"AVERAGE",title:"求 B 列语文成绩的平均分。",hint:"=AVERAGE(区域)。",data:DATA.score,answer:"=AVERAGE(B2:B6)",explain:"平均值 = 总和 ÷ 数字个数；空格和文本不计入分母。"},
+  {lv:1,cat:"统计",fn:"MAX",title:"找出 B 列语文成绩中的最高分。",hint:"=MAX(区域)。",data:DATA.score,answer:"=MAX(B2:B6)",explain:"MAX 返回区域内最大值。"},
+  {lv:1,cat:"统计",fn:"MIN",title:"找出 B 列语文成绩中的最低分。",hint:"=MIN(区域)。",data:DATA.score,answer:"=MIN(B2:B6)",explain:"MIN 返回区域内最小值。"},
+  {lv:1,cat:"统计",fn:"COUNT",title:"统计 B 列里有多少个数字成绩。",hint:"=COUNT(区域)，只数数字。",data:DATA.score,answer:"=COUNT(B2:B6)",explain:"COUNT 只统计数字；统计非空记录要用 COUNTA。"},
+  {lv:1,cat:"统计",fn:"COUNTA",title:"统计 A 列有多少个非空姓名。",hint:"=COUNTA(区域)。",data:DATA.score,answer:"=COUNTA(A2:A6)",explain:"COUNTA 统计所有非空单元格，文本和数字都算。"},
+  {lv:1,cat:"统计",fn:"MEDIAN",title:"求 B 列成绩的中位数。",hint:"=MEDIAN(区域)。",data:DATA.score,answer:"=MEDIAN(B2:B6)",explain:"中位数不受极端高分/低分影响，比平均值更稳。"},
+  {lv:1,cat:"统计",fn:"LARGE",title:"求 B 列成绩中的第 2 高分。",hint:"=LARGE(区域,k)，k=2。",data:DATA.score,answer:"=LARGE(B2:B6,2)",explain:"LARGE 返回第 k 大的值。"},
+  {lv:1,cat:"统计",fn:"SMALL",title:"求 B 列成绩中的第 2 低分。",hint:"=SMALL(区域,k)，k=2。",data:DATA.score,answer:"=SMALL(B2:B6,2)",explain:"SMALL 返回第 k 小的值。"},
+  {lv:1,cat:"统计",fn:"SUM",title:"求 B 列数量的合计。",hint:"=SUM(区域)。",data:DATA.qty,answer:"=SUM(B2:B6)",explain:"数量列求和，常用于盘点总量。"},
+  {lv:1,cat:"文本",fn:"LEFT",title:"从 A2 编号左侧截取 2 个字符。",hint:"=LEFT(文本,字符数)。",data:DATA.text,answer:"=LEFT(A2,2)",explain:"LEFT 从左边截取，中文、英文、数字都按 1 个字符算。"},
+  {lv:1,cat:"文本",fn:"RIGHT",title:"从 A2 编号右侧截取 3 个字符。",hint:"=RIGHT(文本,字符数)。",data:DATA.text,answer:"=RIGHT(A2,3)",explain:"RIGHT 从右边截取，常用于尾号提取。"},
+  {lv:1,cat:"文本",fn:"LEN",title:"计算 A2 编号一共有多少个字符。",hint:"=LEN(文本)。",data:DATA.text,answer:"=LEN(A2)",explain:"LEN 返回字符长度，空格也算一个字符。"},
+  {lv:1,cat:"数学",fn:"ROUND",title:"把 A2 的数值四舍五入到 2 位小数。",hint:"=ROUND(数值,小数位数)。",data:DATA.num,answer:"=ROUND(A2,2)",explain:"ROUND 是真正的四舍五入；只改显示格式不会改变数值本身。"},
+  {lv:1,cat:"数学",fn:"ABS",title:"求 A3 差额的绝对值。",hint:"=ABS(数值)。",data:DATA.num,answer:"=ABS(A3)",explain:"ABS 去掉正负号，返回非负的绝对值。"},
+  {lv:1,cat:"数学",fn:"INT",title:"把 A4 的数值向下取整到整数。",hint:"=INT(数值)。",data:DATA.num,answer:"=INT(A4)",explain:"INT 向下取整；负数时会往更小的方向走。"},
+  {lv:1,cat:"数学",fn:"MOD",title:"求 A5 数量除以 2 的余数。",hint:"=MOD(数值,除数)。",data:DATA.num,answer:"=MOD(A5,2)",explain:"余数 0 为偶数，余数 1 为奇数。"},
+  {lv:1,cat:"数学",fn:"POWER",title:"求 A2 的平方。",hint:"=POWER(底数,指数)，指数 2。",data:DATA.num,answer:"=POWER(A2,2)",explain:"平方也可写作 A2^2。"},
+  {lv:1,cat:"数学",fn:"SQRT",title:"对 A5 的数值开平方。",hint:"=SQRT(数值)。",data:DATA.num,answer:"=SQRT(A5)",explain:"负数开平方会报 #NUM!。"},
+  {lv:1,cat:"日期",fn:"YEAR",title:"从 A2 日期中取出年份。",hint:"=YEAR(日期)。",data:DATA.date,answer:"=YEAR(A2)",explain:"YEAR / MONTH / DAY 分别提取年、月、日。"},
+  {lv:1,cat:"日期",fn:"MONTH",title:"从 A2 日期中取出月份。",hint:"=MONTH(日期)。",data:DATA.date,answer:"=MONTH(A2)",explain:"返回 1-12。"},
+  {lv:1,cat:"日期",fn:"DAY",title:"从 A2 日期中取出日。",hint:"=DAY(日期)。",data:DATA.date,answer:"=DAY(A2)",explain:"返回 1-31。"},
+  {lv:1,cat:"日期",fn:"TODAY",title:"获取今天的日期。",hint:"=TODAY()，括号内无参数。",data:DATA.date,answer:"=TODAY()",explain:"日期每次打开文件自动更新；要固定日期用 Ctrl+; 输入。"},
+  {lv:1,cat:"日期",fn:"NOW",title:"获取当前日期和时间。",hint:"=NOW()。",data:DATA.date,answer:"=NOW()",explain:"需要固定时间用 Ctrl+Shift+;。"},
+  {lv:1,cat:"日期",fn:"DATE",title:"用 2026 年 12 月 31 日拼成一个日期。",hint:"=DATE(年,月,日)。",data:DATA.date,answer:"=DATE(2026,12,31)",explain:"月份写 13 会自动进位到次年 1 月。"},
+  {lv:1,cat:"判断",fn:"IF",title:"判断 B2 成绩是否 ≥60，及格显示“及格”，否则“不及格”。",hint:"=IF(条件,成立时,不成立时)，文本加英文双引号。",data:DATA.score,answer:"=IF(B2>=60,\"及格\",\"不及格\")",explain:"IF 按条件二选一。"},
+  {lv:1,cat:"判断",fn:"AND",title:"语文、数学都 ≥60 才显示“及格”，否则“挂科”。",hint:"=IF(AND(条件1,条件2),成立时,不成立时)。",data:DATA.score,answer:"=IF(AND(B2>=60,C2>=60),\"及格\",\"挂科\")",explain:"AND 要求所有条件同时成立。"},
+  {lv:1,cat:"判断",fn:"OR",title:"语文或数学有一科 ≥90 就返回 TRUE。",hint:"=OR(条件1,条件2)。",data:DATA.score,answer:"=OR(B2>=90,C2>=90)",explain:"OR 任意一个条件成立即为 TRUE。"},
+  {lv:1,cat:"判断",fn:"NOT",title:"对“B2≥60”取反。",hint:"=NOT(条件)。",data:DATA.score,answer:"=NOT(B2>=60)",explain:"NOT 把逻辑值取反。"},
+  {lv:1,cat:"条件统计",fn:"COUNTIF",title:"统计 A 列中“销售一部”出现几次。",hint:"=COUNTIF(区域,\"条件\")。",data:DATA.sales,answer:"=COUNTIF(A2:A6,\"销售一部\")",explain:"COUNTIF 回答“有多少条”。"},
+  {lv:1,cat:"条件统计",fn:"SUMIF",title:"求“销售一部”的销售额合计。",hint:"=SUMIF(条件区域,条件,求和区域)。",data:DATA.sales,answer:"=SUMIF(A2:A6,\"销售一部\",C2:C6)",explain:"条件区域与求和区域行数必须一致。"},
+  {lv:1,cat:"条件统计",fn:"AVERAGEIF",title:"求“销售一部”的平均销售额。",hint:"=AVERAGEIF(条件区域,条件,平均区域)。",data:DATA.sales,answer:"=AVERAGEIF(A2:A6,\"销售一部\",C2:C6)",explain:"没有符合条件的记录会报 #DIV/0!。"},
+  {lv:1,cat:"文本",fn:"TRIM",title:"去掉 A2 编号前后的多余空格。",hint:"=TRIM(文本)。",data:DATA.stock,answer:"=TRIM(A2)",explain:"只去首尾，中间连续空格压缩为 1 个；全角空格需用 SUBSTITUTE。"},
+  {lv:1,cat:"文本",fn:"CONCAT",title:"把 A2 编号和 B2 姓名用短横线拼接。",hint:"=CONCAT(文本1,文本2,…)。",data:DATA.text,answer:"=CONCAT(A2,\"-\",B2)",explain:"也可以用连接符 &：=A2&\"-\"&B2。"},
+  {lv:1,cat:"数学",fn:"ROUNDUP",title:"把 A2 数值向上进位到 1 位小数。",hint:"=ROUNDUP(数值,小数位数)。",data:DATA.num,answer:"=ROUNDUP(A2,1)",explain:"宁可多算的场景（运费、包装）用它。"},
+  {lv:2,cat:"条件统计",fn:"COUNTIF",title:"统计销售额 ≥1000 的记录条数。",hint:"比较符写在引号内：\">=1000\"。",data:DATA.sales,answer:"=COUNTIF(C2:C6,\">=1000\")",explain:"“以上/至少”用 >=，“超过”用 >。"},
+  {lv:2,cat:"条件统计",fn:"COUNTIFS",title:"统计“销售一部”且销售额 ≥1000 的条数。",hint:"=COUNTIFS(区域1,条件1,区域2,条件2)。",data:DATA.sales,answer:"=COUNTIFS(A2:A6,\"销售一部\",C2:C6,\">=1000\")",explain:"各区域尺寸必须一致。"},
+  {lv:2,cat:"条件统计",fn:"SUMIFS",title:"求“销售一部”且类别为“电视”的销售额合计。",hint:"=SUMIFS(求和区域,条件区域1,条件1,条件区域2,条件2)。",data:DATA.sales,answer:"=SUMIFS(C2:C6,A2:A6,\"销售一部\",B2:B6,\"电视\")",explain:"求和区域排第一位，和 SUMIF 顺序相反。"},
+  {lv:2,cat:"条件统计",fn:"AVERAGEIFS",title:"求“销售一部”且类别为“电视”的平均销售额。",hint:"=AVERAGEIFS(平均区域,条件区域1,条件1,…)。",data:DATA.sales,answer:"=AVERAGEIFS(C2:C6,A2:A6,\"销售一部\",B2:B6,\"电视\")",explain:"被平均的区域排第一位。"},
+  {lv:2,cat:"条件统计",fn:"SUMIF",title:"统计姓名以“张”开头的语文成绩合计。",hint:"通配符 * 代表任意多个字符：\"张*\"。",data:DATA.score,answer:"=SUMIF(A2:A6,\"张*\",B2:B6)",explain:"只对文本有效；? 代表单个字符。"},
+  {lv:2,cat:"判断",fn:"IF 嵌套",title:"给 B2 评级：≥90 优秀，≥60 及格，其余不及格。",hint:"从大到小判断，再套一层 IF。",data:DATA.score,answer:"=IF(B2>=90,\"优秀\",IF(B2>=60,\"及格\",\"不及格\"))",explain:"判断顺序必须从大到小，否则高分先被低档截走。"},
+  {lv:2,cat:"判断",fn:"IFS",title:"给 B2 评级：≥90 优秀、≥80 良好、≥60 及格，否则不及格。",hint:"=IFS(条件1,结果1,条件2,结果2,…),最后用 TRUE 兜底。",data:DATA.score,answer:"=IFS(B2>=90,\"优秀\",B2>=80,\"良好\",B2>=60,\"及格\",TRUE,\"不及格\")",explain:"从上往下命中即停；全不满足时 TRUE 兜底。"},
+  {lv:2,cat:"判断",fn:"IFERROR",title:"A2/0 出错时显示“计算出错”。",hint:"=IFERROR(原公式,出错时显示什么)。",data:DATA.num,answer:"=IFERROR(A2/0,\"计算出错\")",explain:"包住可能报错的整段公式；不要用它掩盖逻辑错误。"},
+  {lv:2,cat:"查找",fn:"IFNA",title:"用 VLOOKUP 找 A099，找不到时显示“未找到”。",hint:"=IFNA(VLOOKUP(…),\"未找到\")。",data:DATA.emp,answer:"=IFNA(VLOOKUP(\"A099\",A2:D6,2,0),\"未找到\")",explain:"只处理 #N/A，其他错误照常暴露。"},
+  {lv:2,cat:"文本",fn:"TEXT",title:"把 A2 金额格式化为两位小数、带千分位的文本。",hint:"=TEXT(数值,\"#,##0.00\")。",data:DATA.num,answer:"=TEXT(A2,\"#,##0.00\")",explain:"返回的是文本，不能再参与数值计算。"},
+  {lv:2,cat:"文本",fn:"MID",title:"从 A2 编号第 4 位开始截取 3 个字符。",hint:"=MID(文本,起始位置,字符数)，位置从 1 开始。",data:DATA.text,answer:"=MID(A2,4,3)",explain:"MID 用于从中间抠出一段文字。"},
+  {lv:2,cat:"文本",fn:"SUBSTITUTE",title:"把 A2 邮箱里的 corp.com 替换成 company.cn。",hint:"=SUBSTITUTE(文本,旧文本,新文本)。",data:DATA.mail,answer:"=SUBSTITUTE(A2,\"corp.com\",\"company.cn\")",explain:"默认全部替换；只替换第 n 处再加第 4 参数。"},
+  {lv:2,cat:"文本",fn:"FIND",title:"找出 A2 编号里“-”第一次出现的位置。",hint:"=FIND(要找的字符,文本)。",data:DATA.text,answer:"=FIND(\"-\",A2)",explain:"FIND 区分大小写；找不到报 #VALUE!。"},
+  {lv:2,cat:"文本",fn:"SEARCH",title:"在 A2 邮箱里找字母 h 的位置（不区分大小写）。",hint:"=SEARCH(要找的字符,文本)。",data:DATA.mail,answer:"=SEARCH(\"h\",A2)",explain:"SEARCH 不区分大小写；FIND 区分。"},
+  {lv:2,cat:"文本",fn:"RIGHT",title:"取 A2 手机号后 4 位尾号。",hint:"=RIGHT(文本,字符数)。",data:DATA.phone,answer:"=RIGHT(A2,4)",explain:"手机尾号、编号尾号的经典用法。"},
+  {lv:2,cat:"文本",fn:"TEXTJOIN",title:"用短横线把 A2、B2 拼接成一段。",hint:"=TEXTJOIN(分隔符,是否忽略空值,文本1,…)。",data:DATA.text,answer:"=TEXTJOIN(\"-\",TRUE,A2,B2)",explain:"第 2 参数 TRUE 自动跳过空单元格。"},
+  {lv:2,cat:"数学",fn:"ROUNDDOWN",title:"把 A2 数值朝 0 的方向截断到 1 位小数。",hint:"=ROUNDDOWN(数值,小数位数)。",data:DATA.num,answer:"=ROUNDDOWN(A2,1)",explain:"负数时与 INT 结果不同。"},
+  {lv:2,cat:"数学",fn:"CEILING",title:"把 A2 向上舍入到 0.5 的倍数。",hint:"=CEILING(数值,倍数)。",data:DATA.num,answer:"=CEILING(A2,0.5)",explain:"价格取整到 0.5、按整箱打包用它。"},
+  {lv:2,cat:"数学",fn:"FLOOR",title:"把 A4 向下舍入到 1 的倍数。",hint:"=FLOOR(数值,倍数)。",data:DATA.num,answer:"=FLOOR(A4,1)",explain:"FLOOR 朝 0 方向取到指定倍数。"},
+  {lv:2,cat:"统计",fn:"RANK",title:"求 B2 成绩在 B2:B6 中的名次。",hint:"=RANK(数值,区域,0)，0 为降序。",data:DATA.score,answer:"=RANK(B2,$B$2:$B$6)",explain:"区域要加 $ 锁定，方便向下填充。"},
+  {lv:2,cat:"日期",fn:"EDATE",title:"求 A2 日期 3 个月后的同一天。",hint:"=EDATE(日期,月数)。",data:DATA.date,answer:"=EDATE(A2,3)",explain:"月数写负数表示往前推。"},
+  {lv:2,cat:"日期",fn:"EOMONTH",title:"求 A2 所在月份的最后一天。",hint:"=EOMONTH(日期,0)。",data:DATA.date,answer:"=EOMONTH(A2,0)",explain:"0 为本月底，1 为下月底。"},
+  {lv:2,cat:"日期",fn:"DATEDIF",title:"计算 A2 到 B2 相差多少天。",hint:"=DATEDIF(开始,结束,\"d\")。",data:DATA.date,answer:"=DATEDIF(A2,B2,\"d\")",explain:"结束日期须晚于开始日期，否则报 #NUM!。"},
+  {lv:2,cat:"日期",fn:"DATEDIF",title:"计算 A2 到 B2 相差多少个整月。",hint:"=DATEDIF(开始,结束,\"m\")。",data:DATA.date,answer:"=DATEDIF(A2,B2,\"m\")",explain:"不足一月的零头会被舍掉。"},
+  {lv:2,cat:"日期",fn:"WEEKDAY",title:"求 A2 是星期几（周一=1，周日=7）。",hint:"=WEEKDAY(日期,2)。",data:DATA.date,answer:"=WEEKDAY(A2,2)",explain:"第 2 参数写 2，周一=1、周日=7。"},
+  {lv:2,cat:"日期",fn:"WEEKNUM",title:"求 A2 是全年第几周。",hint:"=WEEKNUM(日期,2)。",data:DATA.date,answer:"=WEEKNUM(A2,2)",explain:"第 2 参数 2 表示周一为一周起始。"},
+  {lv:2,cat:"统计",fn:"SUMPRODUCT",title:"数量 × 单价，求总金额。",hint:"=SUMPRODUCT(区域1,区域2)。",data:DATA.qty,answer:"=SUMPRODUCT(B2:B6,C2:C6)",explain:"两列对应相乘再求和，不用辅助列。"},
+  {lv:2,cat:"计算",fn:"占比",title:"求 A2 数量占 B2:B6 合计的比例（分母锁定）。",hint:"=部分/SUM($整列)，分母加 $。",data:DATA.qty,answer:"=B2/SUM($B$2:$B$6)",explain:"结果设为百分比格式；分母锁定后填充才不会跑偏。"},
+  {lv:2,cat:"查找",fn:"VLOOKUP",title:"根据工号 A003 查出他的部门。",hint:"=VLOOKUP(查找值,区域,第几列,0)。",data:DATA.emp,answer:"=VLOOKUP(\"A003\",A2:D6,3,0)",explain:"查找值必须在区域第 1 列；末位 0 为精确匹配。"},
+  {lv:2,cat:"查找",fn:"VLOOKUP",title:"根据工号 A004 查出他的工资。",hint:"=VLOOKUP(查找值,区域,第几列,0)。",data:DATA.emp,answer:"=VLOOKUP(\"A004\",A2:D6,4,0)",explain:"列序号从区域第 1 列开始数。"},
+  {lv:2,cat:"查找",fn:"INDEX",title:"取 D2:D6 中第 3 个工资值。",hint:"=INDEX(区域,行号)。",data:DATA.emp,answer:"=INDEX(D2:D6,3)",explain:"行号可来自 MATCH 的结果。"},
+  {lv:2,cat:"查找",fn:"MATCH",title:"找出 A005 在 A2:A6 中的位置。",hint:"=MATCH(查找值,区域,0)。",data:DATA.emp,answer:"=MATCH(\"A005\",A2:A6,0)",explain:"返回的是位置，不是值；0 为精确匹配。"},
+  {lv:2,cat:"条件统计",fn:"COUNTIF",title:"统计类别为“电视”的记录条数。",hint:"=COUNTIF(区域,\"条件\")。",data:DATA.sales,answer:"=COUNTIF(B2:B6,\"电视\")",explain:"文本条件要加英文双引号。"},
+  {lv:2,cat:"条件统计",fn:"SUMIF",title:"求“电视”类别的销售额合计。",hint:"=SUMIF(条件区域,条件,求和区域)。",data:DATA.sales,answer:"=SUMIF(B2:B6,\"电视\",C2:C6)",explain:"条件列与求和列可以不同列。"},
+  {lv:2,cat:"条件统计",fn:"SUMIF",title:"求“销售二部”的销售额合计。",hint:"=SUMIF(条件区域,条件,求和区域)。",data:DATA.sales,answer:"=SUMIF(A2:A6,\"销售二部\",C2:C6)",explain:"换个条件值再练一次条件求和。"},
+  {lv:3,cat:"查找",fn:"INDEX+MATCH",title:"查出工号 A005 对应的工资。",hint:"=INDEX(返回列,MATCH(查找值,查找列,0))。",data:DATA.emp,answer:"=INDEX(D2:D6,MATCH(\"A005\",A2:A6,0))",explain:"插入列也不会错位，比 VLOOKUP 更稳。"},
+  {lv:3,cat:"查找",fn:"XLOOKUP",title:"根据工号 A003 查出他的部门。",hint:"=XLOOKUP(查找值,查找列,返回列)。",data:DATA.emp,answer:"=XLOOKUP(\"A003\",A2:A6,C2:C6)",explain:"新版查找函数，查找列与返回列可任意方向。"},
+  {lv:3,cat:"查找",fn:"XLOOKUP",title:"按姓名“王五”反查他的工号。",hint:"=XLOOKUP(查找值,查找列,返回列)，反向也能查。",data:DATA.emp,answer:"=XLOOKUP(\"王五\",B2:B6,A2:A6)",explain:"这是 XLOOKUP 相对 VLOOKUP 的最大优势。"},
+  {lv:3,cat:"统计",fn:"SUMPRODUCT",title:"用数组方式求“销售一部”的销售额合计。",hint:"=SUMPRODUCT((条件区域=条件)*求和区域)。",data:DATA.sales,answer:"=SUMPRODUCT((A2:A6=\"销售一部\")*C2:C6)",explain:"老版本 Excel 里替代 SUMIFS 的万能写法。"},
+  {lv:3,cat:"条件统计",fn:"COUNTIFS",title:"统计“销售一部”且类别为“手机”的条数。",hint:"=COUNTIFS(区域1,条件1,区域2,条件2)。",data:DATA.sales,answer:"=COUNTIFS(A2:A6,\"销售一部\",B2:B6,\"手机\")",explain:"多条件计数，区域一一对应。"},
+  {lv:3,cat:"条件统计",fn:"SUMIFS",title:"求“销售二部”且类别为“电视”的销售额合计。",hint:"=SUMIFS(求和区域,条件区域1,条件1,条件区域2,条件2)。",data:DATA.sales,answer:"=SUMIFS(C2:C6,A2:A6,\"销售二部\",B2:B6,\"电视\")",explain:"多条件求和，注意求和区域在首位。"},
+  {lv:3,cat:"日期",fn:"WORKDAY",title:"求 A2 之后 10 个工作日是哪一天。",hint:"=WORKDAY(开始日期,工作日天数)。",data:DATA.date,answer:"=WORKDAY(A2,10)",explain:"自动跳过周末；有节假日用第 3 参数指定。"},
+  {lv:3,cat:"日期",fn:"NETWORKDAYS",title:"计算 A2 到 B2 之间有几个工作日。",hint:"=NETWORKDAYS(开始,结束)。",data:DATA.date,answer:"=NETWORKDAYS(A2,B2)",explain:"含首尾两天；同样支持排除节假日区域。"},
+  {lv:3,cat:"计算",fn:"占比",title:"求 A2 销售额占 C2:C6 合计的比例。",hint:"=部分/SUM($整列)。",data:DATA.sales,answer:"=C2/SUM($C$2:$C$6)",explain:"分母锁定 $，向下填充时范围不变。"},
+  {lv:3,cat:"文本",fn:"CONCAT",title:"把 A2 编号和 B2 姓名用短横线拼接（& 写法也算对）。",hint:"=CONCAT(…) 或 =A2&\"-\"&B2。",data:DATA.text,answer:"=CONCAT(A2,\"-\",B2)",explain:"CONCAT 与 & 连接符等价。",accepted:["=A2&\"-\"&B2"]},
+  {lv:3,cat:"判断",fn:"IF+AND",title:"语文、数学都 ≥60 显示“双及格”，否则“有挂科”。",hint:"=IF(AND(条件1,条件2),成立时,不成立时)。",data:DATA.score,answer:"=IF(AND(B2>=60,C2>=60),\"双及格\",\"有挂科\")",explain:"AND 包在 IF 里做最终判断。"},
+  {lv:3,cat:"文本",fn:"MID",title:"截出 A2 编号中“-”后面的 3 位。",hint:"先用 FIND 定位“-”，再 MID 截取。",data:DATA.text,answer:"=MID(A2,FIND(\"-\",A2)+1,3)",explain:"函数可以嵌套：FIND 的结果作为 MID 的参数。"},
+  {lv:3,cat:"日期",fn:"TEXT",title:"把 A2 日期显示成“yyyy年m月”样式的文本。",hint:"=TEXT(日期,\"yyyy年m月\")。",data:DATA.date,answer:"=TEXT(A2,\"yyyy年m月\")",explain:"只改显示、返回文本，别再拿去算天数。"},
+  {lv:3,cat:"统计",fn:"SUMPRODUCT",title:"用数组统计“销售一部”有多少条记录。",hint:"=SUMPRODUCT((条件区域=条件)*1)。",data:DATA.sales,answer:"=SUMPRODUCT((A2:A6=\"销售一部\")*1)",explain:"条件成立为 1，相乘后求和即计数。"},
+  {lv:3,cat:"条件统计",fn:"COUNTIF",title:"用通配符 ? 统计工号符合 A00? 的条数。",hint:"? 代表单个字符，\"A00?\"。",data:DATA.emp,answer:"=COUNTIF(A2:A6,\"A00?\")",explain:"* 代表任意多个字符，? 代表一个字符。"},
+  {lv:3,cat:"查找",fn:"IFERROR",title:"查找 A099 的姓名，找不到时显示“未找到”。",hint:"=IFERROR(VLOOKUP(…),\"未找到\")。",data:DATA.emp,answer:"=IFERROR(VLOOKUP(\"A099\",A2:D6,2,0),\"未找到\")",explain:"对外报表必做容错，避免一处 #N/A 带崩整表。"},
+  {lv:3,cat:"查找",fn:"XLOOKUP",title:"查找 A099 的姓名，找不到显示“未找到”。",hint:"=XLOOKUP(查找值,查找列,返回列,\"未找到\")。",data:DATA.emp,answer:"=XLOOKUP(\"A099\",A2:A6,B2:B6,\"未找到\")",explain:"第 4 参数是找不到时的兜底文本。"},
+  {lv:3,cat:"统计",fn:"RANK",title:"求 D2 工资在 D2:D6 中的名次。",hint:"=RANK(数值,区域,0)，区域加 $。",data:DATA.emp,answer:"=RANK(D2,$D$2:$D$6)",explain:"工资、销售额排名常用。"},
+  {lv:3,cat:"统计",fn:"SUMPRODUCT",title:"总金额四舍五入到 2 位小数。",hint:"=ROUND(SUMPRODUCT(…),2)。",data:DATA.qty,answer:"=ROUND(SUMPRODUCT(B2:B6,C2:C6),2)",explain:"嵌套组合：先算乘积合计，再结算取整。"},
+  {lv:3,cat:"文本",fn:"编号拆分",title:"把 A2 拆成“前 2 位-后 3 位”的形式。",hint:"LEFT 取前 2，RIGHT 取后 3，用 & 连接。",data:DATA.text,answer:"=LEFT(A2,2)&\"-\"&RIGHT(A2,3)",explain:"多个文本函数可在一个公式里组合使用。"},
+  {lv:3,cat:"文本",fn:"SUBSTITUTE",title:"把 A2 邮箱里的 @ 替换成 #。",hint:"=SUBSTITUTE(文本,旧文本,新文本)。",data:DATA.mail,answer:"=SUBSTITUTE(A2,\"@\",\"#\")",explain:"替换单个字符同样适用。"},
+  {lv:3,cat:"日期",fn:"DATEDIF",title:"计算 A2 到 B2 相差多少整年。",hint:"=DATEDIF(开始,结束,\"y\")。",data:DATA.date,answer:"=DATEDIF(A2,B2,\"y\")",explain:"工龄、账龄按整年计算。"},
+  {lv:3,cat:"条件统计",fn:"COUNTIF",title:"统计语文成绩 ≥60 的人数。",hint:"=COUNTIF(区域,\">=60\")。",data:DATA.score,answer:"=COUNTIF(B2:B6,\">=60\")",explain:"比较符与条件一起放在引号内。"},
+  {lv:3,cat:"条件统计",fn:"SUMIF",title:"求“手机”类别的销售额合计。",hint:"=SUMIF(条件区域,条件,求和区域)。",data:DATA.sales,answer:"=SUMIF(B2:B6,\"手机\",C2:C6)",explain:"按类别汇总的经典写法。"},
+  {lv:3,cat:"条件统计",fn:"AVERAGEIFS",title:"求“销售一部”的平均销售额。",hint:"=AVERAGEIFS(平均区域,条件区域1,条件1)。",data:DATA.sales,answer:"=AVERAGEIFS(C2:C6,A2:A6,\"销售一部\")",explain:"单条件也可以用 AVERAGEIFS。"},
+  {lv:3,cat:"查找",fn:"INDEX+MATCH",title:"找出语文成绩最高的人的姓名。",hint:"=INDEX(A列,MATCH(MAX(B列),B列,0))。",data:DATA.score,answer:"=INDEX(A2:A6,MATCH(MAX(B2:B6),B2:B6,0))",explain:"三层嵌套：MAX 找值 → MATCH 定位 → INDEX 取姓名。"},
+  {lv:3,cat:"日期",fn:"EOMONTH",title:"求 A2 下一个月的最后一天。",hint:"=EOMONTH(日期,1)。",data:DATA.date,answer:"=EOMONTH(A2,1)",explain:"1 表示往后推一个月的月末。"},
+  {lv:3,cat:"计算",fn:"占比",title:"求 D2 工资占 D2:D6 合计的比例。",hint:"=部分/SUM($整列)。",data:DATA.emp,answer:"=D2/SUM($D$2:$D$6)",explain:"占比分析的通用公式，分母锁定。"},
+  {lv:3,cat:"判断",fn:"IF",title:"D2 工资 ≥10000 显示“高薪”，否则“普通”。",hint:"=IF(条件,成立时,不成立时)。",data:DATA.emp,answer:"=IF(D2>=10000,\"高薪\",\"普通\")",explain:"阈值判断的基础写法。"},
+  {lv:3,cat:"查找",fn:"VLOOKUP",title:"容错查找 A003 的工资，找不到显示“未找到”。",hint:"=IFERROR(VLOOKUP(…),\"未找到\")。",data:DATA.emp,answer:"=IFERROR(VLOOKUP(\"A003\",A2:D6,4,0),\"未找到\")",explain:"查找 + 容错，生产环境最常见的组合。"},
+];
+
+/* ================= 状态 ================= */
+const STORE_KEY = "excel-practice-v2";
+const state = { queue:[], idx:0, score:0, answered:0, wrongIds:[], tries:0, locked:false, results:{} };
+let drag = null;
+
+const $ = id => document.getElementById(id);
+const LEVEL = {1:["入门","lv1"],2:["进阶","lv2"],3:["挑战","lv3"]};
+const COLS = ["A","B","C","D","E"];
+const ROWS = 8;
+
+function buildQueue(){
+  const groups = {1:[],2:[],3:[]};
+  BANK.forEach((q,i) => groups[q.lv].push(i));
+  Object.values(groups).forEach(g => g.sort(() => Math.random() - .5));
+  return [...groups[1], ...groups[2], ...groups[3]].map(id => ({id, q:BANK[id]}));
+}
+
+/* 持久化：题号顺序、进度、逐题结果、错题列表 */
+function persist(){
+  try{
+    const data = {
+      ids: state.queue.map(x => x.id),
+      idx: state.idx,
+      score: state.score,
+      answered: state.answered,
+      wrongIds: state.wrongIds,
+      results: state.results
+    };
+    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  }catch(e){ /* 存储不可用时忽略 */ }
+}
+function loadPersist(){
+  try{
+    const d = JSON.parse(localStorage.getItem(STORE_KEY));
+    if(d && Array.isArray(d.ids) && d.ids.length === BANK.length &&
+       d.results && typeof d.results === "object") return d;
+  }catch(e){}
+  return null;
+}
+/* 正确率只由“已完成”的题目结果计算：当前正在做的题不进入分子/分母 */
+function syncStats(){
+  const vals = Object.values(state.results);
+  state.answered = vals.length;
+  state.score = vals.filter(v => v === 1).length;
+}
+function accuracy(){
+  return state.answered ? Math.round(state.score / state.answered * 100) : 0;
+}
+function renderAccuracy(){
+  $("score").textContent = accuracy() + "%";
+}
+
+function norm(s){
+  if(!s) return "";
+  s = s.trim();
+  if(!s.startsWith("=")) s = "=" + s;
+  s = s.toUpperCase().replace(/'/g, '"').replace(/\s+/g, "");
+  return s;
+}
+
+/* ================= 公式解析器 ================= */
+const FUNC_DESC = {
+  SUM:"对区域内数字求和", AVERAGE:"求平均值", MAX:"取最大值", MIN:"取最小值",
+  COUNT:"统计数字个数", COUNTA:"统计非空单元格个数", MEDIAN:"取中位数",
+  LARGE:"返回第 k 大的值", SMALL:"返回第 k 小的值",
+  LEFT:"从左侧截取字符", RIGHT:"从右侧截取字符", LEN:"计算字符长度", TRIM:"去除首尾空格",
+  ROUND:"四舍五入", ROUNDUP:"向上进位", ROUNDDOWN:"向下截断", ABS:"取绝对值",
+  INT:"向下取整", MOD:"取余数", POWER:"求乘方", SQRT:"开平方",
+  CEILING:"向上舍入到指定倍数", FLOOR:"向下舍入到指定倍数", RANK:"计算排名",
+  SUMPRODUCT:"对应相乘再求和",
+  YEAR:"提取年份", MONTH:"提取月份", DAY:"提取日", TODAY:"今天的日期", NOW:"当前日期时间",
+  DATE:"拼接日期", EDATE:"推算若干月后的日期", EOMONTH:"取月末日期", DATEDIF:"计算日期间隔",
+  WORKDAY:"推算工作日", NETWORKDAYS:"统计工作日", WEEKDAY:"判断星期几", WEEKNUM:"判断周数",
+  IF:"按条件二选一", IFS:"多条件分支判断", AND:"所有条件同时成立", OR:"任一条件成立", NOT:"逻辑取反",
+  IFERROR:"出错时返回兜底值", IFNA:"查找不到时兜底",
+  COUNTIF:"按条件计数", SUMIF:"按条件求和", AVERAGEIF:"按条件求平均",
+  COUNTIFS:"多条件计数", SUMIFS:"多条件求和", AVERAGEIFS:"多条件平均",
+  VLOOKUP:"纵向查找", XLOOKUP:"通用查找", INDEX:"按位置取值", MATCH:"定位位置",
+  MID:"从中间截取字符", SUBSTITUTE:"替换文本", FIND:"查找字符位置(区分大小写)",
+  SEARCH:"查找字符位置(不区分大小写)", TEXT:"格式化为文本", CONCAT:"拼接文本", TEXTJOIN:"带分隔符拼接文本"
+};
+const CATLAB = { syntax:"结构", ref:"引用", logic:"逻辑", ok:"正确" };
+
+/* 中文标点 → 英文标点（公式只允许英文标点） */
+const PUNCT_MAP = {
+  "，":",","。":".","；":";","：":":","“":'"',"”":'"',"（":"(","）":")",
+  "？":"?","！":"!","、":",","‘":"'","’":"'","【":"[","】":"]",
+  "《":"<","》":">","—":"-","–":"-","　":" "
+};
+const PUNCT_RE = new RegExp("[" + Object.keys(PUNCT_MAP).join("") + "]", "g");
+function sanitize(s){ return s.replace(PUNCT_RE, c => PUNCT_MAP[c]); }
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function tokenize(formula){
+  let s = (formula||"").trim().replace(/^=/,"");
+  const tokens = []; let i = 0;
+  const OP2 = [">=","<=","<>","&"];
+  while(i < s.length){
+    const ch = s[i];
+    if(/\s/.test(ch)){ i++; continue; }
+    if(ch === '"'){
+      let j = i+1; while(j < s.length && s[j] !== '"') j++;
+      tokens.push({t:"str", v:s.slice(i, Math.min(j+1, s.length))}); i = j+1; continue;
+    }
+    if(/[A-Za-z$]/.test(ch)){
+      let j = i; while(j < s.length && /[A-Za-z0-9$:]/.test(s[j])) j++;
+      const word = s.slice(i,j);
+      if(/^\$?[A-Z]+\$?\d+(:\$?[A-Z]+\$?\d+)?$/.test(word.toUpperCase())){
+        tokens.push({t:"ref", v:word.toUpperCase()});
+      } else if(["TRUE","FALSE"].includes(word.toUpperCase())){
+        tokens.push({t:"const", v:word.toUpperCase()});
+      } else if(s[j] === "("){
+        tokens.push({t:"fn", v:word.toUpperCase()});
+      } else {
+        tokens.push({t:"name", v:word});
+      }
+      i = j; continue;
+    }
+    if(/[0-9]/.test(ch) || (ch === "-" && /[0-9]/.test(s[i+1]||""))){
+      let j = i; while(j < s.length && /[0-9.]/.test(s[j])) j++;
+      tokens.push({t:"num", v:s.slice(i,j)}); i = j; continue;
+    }
+    const two = s.slice(i,i+2);
+    if(OP2.includes(two)){ tokens.push({t:"op", v:two}); i+=2; continue; }
+    if("+-*/&>=<>(),".includes(ch)){ tokens.push({t:"op", v:ch}); i++; continue; }
+    tokens.push({t:"unk", v:ch}); i++;
+  }
+  return tokens;
+}
+
+function refsOf(toks){ return toks.filter(t=>t.t==="ref").map(t=>t.v.replace(/\$/g,"")); }
+function fnOf(toks){ const f = toks.find(t=>t.t==="fn"); return f ? f.v : null; }
+function sameRefs(a,b){ return [...a].sort().join(",") === [...b].sort().join(","); }
+
+function describe(toks){
+  return toks.filter(t=>["fn","ref","str","num","op","const"].includes(t.t)).map(t=>{
+    if(t.t==="fn") return {t:"fn", label:"函数", v:t.v, desc:FUNC_DESC[t.v]||"函数"};
+    if(t.t==="ref") return {t:"ref", label:"引用区域", v:t.v, desc:"参与计算的数据范围"};
+    if(t.t==="str") return {t:"str", label:"文本", v:t.v, desc:"参数中的文字（返回值/条件）"};
+    if(t.t==="num") return {t:"num", label:"数值", v:t.v, desc:"数值参数"};
+    if(t.t==="const") return {t:"const", label:"逻辑值", v:t.v, desc:"TRUE / FALSE"};
+    return {t:"op", label:"运算符", v:t.v, desc:"连接参数或条件"};
+  });
+}
+
+function renderParse(raw){
+  const box = $("parseTokens"), list = $("parseParts");
+  if(!raw.trim() || raw.trim() === "="){
+    box.innerHTML = '<span class="ph">输入公式后，这里实时拆解函数、区域、参数与运算符</span>';
+    list.innerHTML = ""; return;
+  }
+  const toks = tokenize(raw);
+  box.innerHTML = toks.map(t=>`<span class="tk tk-${t.t}">${escapeHtml(t.v)}</span>`).join("");
+  const parts = describe(toks);
+  list.innerHTML = parts.length
+    ? parts.map(p=>`<li><span class="pill p-${p.t}">${p.label}</span> <b>${escapeHtml(p.v)}</b> <em>· ${escapeHtml(p.desc)}</em></li>`).join("")
+    : '<li class="ph">未识别到可解析部分</li>';
+}
+
+/* ================= 错误分型诊断 ================= */
+function syntaxIssues(s){
+  const out = [];
+  const open = (s.match(/\(/g)||[]).length, close = (s.match(/\)/g)||[]).length;
+  if(open !== close){
+    out.push(`结构不完整：括号没有成对（缺 ${open>close?"右":"左"} 括号），请检查括号是否配对。`);
+  }
+  const q = (s.match(/"/g)||[]).length;
+  if(q % 2 !== 0) out.push("引号未闭合：文本参数需要成对的英文双引号。");
+  if(/[,]\s*,/.test(s)) out.push("参数之间多了一个逗号。");
+  if(/[+\-*/&]\s*\)/.test(s)) out.push("运算符后直接跟了右括号，检查参数是否写完整。");
+  return out;
+}
+
+function diagnose(raw, q){
+  const issues = [];
+  const syn = syntaxIssues(raw);
+  syn.forEach(m => issues.push({cat:"syntax", msg:m}));
+  if(syn.length) return issues;
+
+  const toks = tokenize(raw);
+  const eToks = tokenize(q.answer);
+  const uFn = fnOf(toks), eFn = fnOf(eToks);
+  const uRefs = refsOf(toks), eRefs = refsOf(eToks);
+
+  if(uFn && eFn && uFn !== eFn){
+    issues.push({cat:"logic", msg:`本题考察 ${eFn}，你写的是 ${uFn}，函数选错了。`});
+  } else if(uFn && eFn && uFn === eFn && eRefs.length && uRefs.length && !sameRefs(uRefs, eRefs)){
+    issues.push({cat:"ref", msg:`你引用的区域是 ${uRefs.join("、")}，本题应使用 ${eRefs.join("、")}，区域选错了。`});
+  } else if(uFn && eFn && uFn === eFn && eRefs.length && !uRefs.length){
+    issues.push({cat:"ref", msg:"公式里还没有引用数据区域，可在表格上拖拽选取，或手动填写如 B2:B6。"});
+  } else {
+    issues.push({cat:"logic", msg:"函数和区域基本对，但参数、条件或写法与预期不一致，对照右侧语法再检查。"});
+  }
+  return issues;
+}
+
+/* ================= 轻量公式求值器 ================= */
+function colIdx(L){let c=0;for(const ch of L)c=c*26+(ch.charCodeAt(0)-64);return c-1;}
+function parseRef(ref){const m=ref.replace(/\$/g,"").toUpperCase().match(/^([A-Z]+)(\d+)$/);return {c:colIdx(m[1]),r:+m[2]-1};}
+function cellAt(r,c,data){if(r<0||c<0||r>=data.length)return null;return data[r][c];}
+function rangeFlat(rng,data){const [a,b]=rng;const p1=parseRef(a),p2=parseRef(b);const out=[];for(let r=Math.min(p1.r,p2.r);r<=Math.max(p1.r,p2.r);r++)for(let c=Math.min(p1.c,p2.c);c<=Math.max(p1.c,p2.c);c++){const v=cellAt(r,c,data);if(v!==null)out.push(v);}return out;}
+function rangeRows(rng,data){const [a,b]=rng;const p1=parseRef(a),p2=parseRef(b);const rows=[];for(let r=Math.min(p1.r,p2.r);r<=Math.max(p1.r,p2.r);r++){const row=[];for(let c=Math.min(p1.c,p2.c);c<=Math.max(p1.c,p2.c);c++)row.push(cellAt(r,c,data));rows.push(row);}return rows;}
+function flat(a){if(Array.isArray(a))return a.flat();return a===undefined?[]:[a];}
+function numArr(a){return flat(a).filter(x=>typeof x==="number"&&!isNaN(x));}
+function truthy(v){return v===true||v===1||v==="TRUE"||(typeof v==="number"&&v!==0&&!isNaN(v));}
+function isBad(v){return v===null||v===undefined||isNaN(v)||v===Infinity||v==="#ERROR"||v==="#N/A"||v==="#VALUE!";}
+function toDate(v){if(v instanceof Date)return v;const m=String(v).match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return new Date(+m[1],+m[2]-1,+m[3]);return new Date(v);}
+function isoDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function cmpOp(op,a,b){switch(op){case"=":return a==b;case"<>":return a!=b;case">=":return a>=b;case"<=":return a<=b;case">":return a>b;case"<":return a<b;}return false;}
+function num(v){if(typeof v==="number"&&!isNaN(v))return v;if(v===true||v==="TRUE")return 1;return 0;}
+function elemMul(a,b){if(Array.isArray(a)&&Array.isArray(b))return a.map((x,i)=>num(x)*num(b[i]));if(Array.isArray(a))return a.map(x=>num(x)*num(b));if(Array.isArray(b))return b.map(x=>num(a)*num(x));return num(a)*num(b);}
+function elemDiv(a,b){if(Array.isArray(a)&&Array.isArray(b))return a.map((x,i)=>num(x)/num(b[i]));if(Array.isArray(a))return a.map(x=>num(x)/num(b));if(Array.isArray(b))return b.map(x=>num(a)/num(x));return num(a)/num(b);}
+function elemAdd(a,b){if(Array.isArray(a)&&Array.isArray(b))return a.map((x,i)=>num(x)+num(b[i]));if(Array.isArray(a))return a.map(x=>num(x)+num(b));if(Array.isArray(b))return b.map(x=>num(a)+num(x));return num(a)+num(b);}
+function elemSub(a,b){if(Array.isArray(a)&&Array.isArray(b))return a.map((x,i)=>num(x)-num(b[i]));if(Array.isArray(a))return a.map(x=>num(x)-num(b));if(Array.isArray(b))return b.map(x=>num(a)-num(x));return num(a)-num(b);}
+function matchCrit(val,crit){
+  if(typeof crit==="number") return val===crit;
+  const c=String(crit);
+  const m=c.match(/^(>=|<=|<>|>|<)?([\s\S]*)$/);
+  const op=m[1],rhs=m[2];
+  if(!op){
+    if(c.includes("*")||c.includes("?")){
+      const re=new RegExp("^"+c.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\\\*/g,".*").replace(/\\\?/g,".")+"$","i");
+      return re.test(String(val));
+    }
+    return String(val)===c;
+  }
+  const rv=parseFloat(rhs), nv=typeof val==="number"?val:parseFloat(val);
+  switch(op){case">=":return nv>=rv;case"<=":return nv<=rv;case">":return nv>rv;case"<":return nv<rv;case"<>":return String(val)!==rhs;}
+  return false;
+}
+function formatText(v,fmt){
+  if(fmt.includes("yyyy")){const d=toDate(v);return d.getFullYear()+"年"+(d.getMonth()+1)+"月";}
+  if(fmt.includes("#,##")){const n=typeof v==="number"?v:parseFloat(v);const dp=(fmt.split(".")[1]||"").length;return n.toLocaleString("zh-CN",{minimumFractionDigits:dp,maximumFractionDigits:dp});}
+  return String(v);
+}
+function callFn(name,args,data){
+  switch(name){
+    case "SUM": return numArr(args).reduce((s,x)=>s+x,0);
+    case "AVERAGE": {const n=numArr(args);return n.length?n.reduce((s,x)=>s+x,0)/n.length:NaN;}
+    case "MAX": {const n=numArr(args);return n.length?Math.max(...n):NaN;}
+    case "MIN": {const n=numArr(args);return n.length?Math.min(...n):NaN;}
+    case "COUNT": return numArr(args).length;
+    case "COUNTA": return flat(args).filter(x=>x!==null&&x!=="").length;
+    case "MEDIAN": {const n=numArr(args).sort((a,b)=>a-b);const m=n.length;return m?n[m%2?(m-1)/2:(n[m/2-1]+n[m/2])/2]:NaN;}
+    case "LARGE": {const n=numArr(args).sort((a,b)=>b-a);return n[args[1]-1];}
+    case "SMALL": {const n=numArr(args).sort((a,b)=>a-b);return n[args[1]-1];}
+    case "LEFT": return String(args[0]??"").slice(0,args[1]??1);
+    case "RIGHT": {const s=String(args[0]??"");const n=args[1]??1;return n>=s.length?s:s.slice(-n);}
+    case "LEN": return String(args[0]??"").length;
+    case "TRIM": return String(args[0]??"").trim().replace(/\s+/g," ");
+    case "ROUND": {const x=args[0],n=args[1]??0,m=10**n;return Math.round(x*m)/m;}
+    case "ROUNDUP": {const x=args[0],n=args[1]??0,m=10**n;return Math.ceil(x*m)/m;}
+    case "ROUNDDOWN": {const x=args[0],n=args[1]??0,m=10**n;return Math.floor(x*m)/m;}
+    case "ABS": return Math.abs(args[0]);
+    case "INT": return Math.floor(args[0]);
+    case "MOD": return ((args[0]%args[1])+args[1])%args[1];
+    case "POWER": return args[0]**args[1];
+    case "SQRT": return Math.sqrt(args[0]);
+    case "CEILING": return Math.ceil(args[0]/args[1])*args[1];
+    case "FLOOR": return Math.floor(args[0]/args[1])*args[1];
+    case "YEAR": return toDate(args[0]).getFullYear();
+    case "MONTH": return toDate(args[0]).getMonth()+1;
+    case "DAY": return toDate(args[0]).getDate();
+    case "TODAY": return isoDate(new Date());
+    case "NOW": {const d=new Date();return isoDate(d)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+    case "DATE": return isoDate(new Date(args[0],args[1]-1,args[2]));
+    case "EDATE": {const d=toDate(args[0]);d.setMonth(d.getMonth()+args[1]);return isoDate(d);}
+    case "EOMONTH": {const d=toDate(args[0]);d.setMonth(d.getMonth()+args[1]+1,0);return isoDate(d);}
+    case "DATEDIF": {const d1=toDate(args[0]),d2=toDate(args[1]),u=args[2];if(u==="d")return Math.round((d2-d1)/86400000);if(u==="m")return Math.floor((d2.getFullYear()-d1.getFullYear())*12+(d2.getMonth()-d1.getMonth()));if(u==="y")return d2.getFullYear()-d1.getFullYear();return NaN;}
+    case "WEEKDAY": {const g=toDate(args[0]).getDay();return args[1]===2?(g===0?7:g):g;}
+    case "WEEKNUM": {const d=toDate(args[0]),start=new Date(d.getFullYear(),0,1);return Math.ceil(((d-start)/86400000+start.getDay()+1)/7);}
+    case "WORKDAY": {let d=toDate(args[0]),n=args[1],dir=n>=0?1:-1,cnt=0;while(cnt<Math.abs(n)){d=new Date(d.getTime()+dir*86400000);const g=d.getDay();if(g!==0&&g!==6)cnt++;}return isoDate(d);}
+    case "NETWORKDAYS": {const d1=toDate(args[0]),d2=toDate(args[1]);let cnt=0;for(let d=new Date(d1);d<=d2;d=new Date(d.getTime()+86400000)){const g=d.getDay();if(g!==0&&g!==6)cnt++;}return cnt;}
+    case "IF": return truthy(args[0])?args[1]:args[2];
+    case "IFS": for(let i=0;i<args.length;i+=2){if(truthy(args[i]))return args[i+1];} return "#N/A";
+    case "AND": return flat(args).every(truthy);
+    case "OR": return flat(args).some(truthy);
+    case "NOT": return !truthy(args[0]);
+    case "IFERROR": return isBad(args[0])?args[1]:args[0];
+    case "IFNA": return (args[0]===null||args[0]==="#N/A")?args[1]:args[0];
+    case "COUNTIF": return args[0].filter(v=>matchCrit(v,args[1])).length;
+    case "SUMIF": {const rng=args[0],sum=args[2]||rng;let s=0;rng.forEach((v,i)=>{if(matchCrit(v,args[1]))s+=(typeof sum[i]==="number"?sum[i]:0);});return s;}
+    case "AVERAGEIF": {const rng=args[0],sum=args[2]||rng;const vals=[];rng.forEach((v,i)=>{if(matchCrit(v,args[1]))vals.push(typeof sum[i]==="number"?sum[i]:0);});return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:NaN;}
+    case "COUNTIFS": {const first=args[0];let cnt=0;for(let i=0;i<first.length;i++){let ok=true;for(let k=0;k<args.length;k+=2){const col=args[k];if(!matchCrit(col[i],args[k+1])){ok=false;break;}}if(ok)cnt++;}return cnt;}
+    case "SUMIFS": {const sum=args[0];let s=0;for(let i=0;i<sum.length;i++){let ok=true;for(let k=1;k<args.length;k+=2){const col=args[k];if(!matchCrit(col[i],args[k+1])){ok=false;break;}}if(ok)s+=typeof sum[i]==="number"?sum[i]:0;}return s;}
+    case "AVERAGEIFS": {const sum=args[0];const vals=[];for(let i=0;i<sum.length;i++){let ok=true;for(let k=1;k<args.length;k+=2){const col=args[k];if(!matchCrit(col[i],args[k+1])){ok=false;break;}}if(ok)vals.push(typeof sum[i]==="number"?sum[i]:0);}return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:NaN;}
+    case "VLOOKUP": {const rows=args[1].rows||[];const row=rows.find(r=>String(r[0])===String(args[0]));return row?row[args[2]-1]:"#N/A";}
+    case "XLOOKUP": {const lcol=args[1],rcol=args[2];const i=lcol.findIndex(v=>String(v)===String(args[0]));return i>=0?rcol[i]:(args[3]??"#N/A");}
+    case "INDEX": {const arr=flat(args[0]);return arr[args[1]-1];}
+    case "MATCH": {const arr=args[1];return arr.findIndex(v=>String(v)===String(args[0]))+1;}
+    case "MID": return String(args[0]??"").slice(args[1]-1,(args[1]-1)+args[2]);
+    case "SUBSTITUTE": return String(args[0]??"").split(args[1]).join(args[2]);
+    case "FIND": {const i=String(args[1]).indexOf(args[0]);return i<0?"#VALUE!":i+1;}
+    case "SEARCH": {const i=String(args[1]).toLowerCase().indexOf(String(args[0]).toLowerCase());return i<0?"#VALUE!":i+1;}
+    case "TEXT": return formatText(args[0],args[1]);
+    case "CONCAT": return flat(args).map(x=>x??"").join("");
+    case "TEXTJOIN": return flat(args.slice(2)).filter(x=>!args[1]||x!=="").map(x=>x??"").join(args[0]);
+    case "SUMPRODUCT": {const cols=args.map(a=>flat(a));let s=0;const n=Math.min(...cols.map(c=>c.length));for(let i=0;i<n;i++){let p=1;cols.forEach(c=>p*=typeof c[i]==="number"?c[i]:(truthy(c[i])?1:0));s+=p;}return s;}
+    case "RANK": {const x=args[0],arr=numArr(args[1]);return arr.filter(v=>v>x).length+1;}
+  }
+  return "#ERROR";
+}
+function evalTokenize(s){
+  s=s.trim().replace(/^=/,"");
+  const t=[];let i=0;
+  while(i<s.length){
+    const ch=s[i];
+    if(/\s/.test(ch)){i++;continue;}
+    if(ch==='"'){let j=i+1;while(j<s.length&&s[j]!=='"')j++;t.push({k:"str",v:s.slice(i+1,j)});i=j+1;continue;}
+    if(/[A-Za-z$]/.test(ch)){
+      let j=i;while(j<s.length&&/[A-Za-z0-9$:]/.test(s[j]))j++;
+      const w=s.slice(i,j);
+      if(/^\$?[A-Z]+\$?\d+(:\$?[A-Z]+\$?\d+)?$/.test(w.toUpperCase())){t.push({k:"ref",v:w.toUpperCase()});}
+      else if(["TRUE","FALSE"].includes(w.toUpperCase())){t.push({k:"bool",v:w.toUpperCase()==="TRUE"});}
+      else{t.push({k:"fn",v:w.toUpperCase()});}
+      i=j;continue;
+    }
+    if(/[0-9]/.test(ch)||(ch==="-"&&/[0-9]/.test(s[i+1]||""))){
+      let j=i;while(j<s.length&&/[0-9.]/.test(s[j]))j++;
+      t.push({k:"num",v:parseFloat(s.slice(i,j))});i=j;continue;
+    }
+    const two=s.slice(i,i+2);
+    if([">=","<=","<>"].includes(two)){t.push({k:"op",v:two});i+=2;continue;}
+    if("+-*/&>=<>(),".includes(ch)){t.push({k:"op",v:ch});i++;continue;}
+    i++;
+  }
+  return t;
+}
+function evalExpr(tokens,data){
+  let p=0;
+  const peek=()=>tokens[p];
+  function parseCmp(){let l=parseConcat();const tk=peek();if(tk&&tk.k==="op"&&[">=","<=","=","<>",">","<"].includes(tk.v)){p++;const r=parseConcat();return cmpMap(tk.v,l,r);}return l;}
+  function cmpMap(op,a,b){if(Array.isArray(a))return a.map(x=>cmpOp(op,x,b));return cmpOp(op,a,b);}
+  function parseConcat(){let l=parseAdd();while(peek()&&peek().k==="op"&&peek().v==="&"){p++;const r=parseAdd();l=String(l??"")+String(r??"");}return l;}
+  function parseAdd(){let l=parseMul();while(peek()&&peek().k==="op"&&["+","-"].includes(peek().v)){const op=peek().v;p++;const r=parseMul();l=op==="+"?elemAdd(l,r):elemSub(l,r);}return l;}
+  function parseMul(){let l=parseUnary();while(peek()&&peek().k==="op"&&["*","/"].includes(peek().v)){const op=peek().v;p++;const r=parseUnary();l=op==="*"?elemMul(l,r):elemDiv(l,r);}return l;}
+  function parseUnary(){const tk=peek();if(tk&&tk.k==="op"&&tk.v==="-"){p++;return -parseUnary();}if(tk&&tk.k==="op"&&tk.v==="+"){p++;return parseUnary();}return parsePrimary();}
+  function parsePrimary(){
+    const tk=tokens[p++];
+    if(!tk)return null;
+    if(tk.k==="num")return tk.v;
+    if(tk.k==="str")return tk.v;
+    if(tk.k==="bool")return tk.v;
+    if(tk.k==="ref"){
+      if(tk.v.includes(":")){const rng=tk.v.split(":");const f=rangeFlat(rng,data);f.rows=rangeRows(rng,data);return f;}
+      const pr=parseRef(tk.v);return cellAt(pr.r,pr.c,data);
+    }
+    if(tk.k==="fn"){tokens[p++];const args=[];if(!(peek()&&peek().k==="op"&&peek().v===")")){args.push(parseCmp());while(peek()&&peek().k==="op"&&peek().v===","){p++;args.push(parseCmp());}}p++;return callFn(tk.v,args,data);}
+    if(tk.k==="op"&&tk.v==="("){const v=parseCmp();p++;return v;}
+    return null;
+  }
+  return parseCmp();
+}
+function safeEval(formula,data){try{return evalExpr(evalTokenize(formula),data);}catch(e){return "#ERROR";}}
+function fmtVal(v){
+  if(v===null||v===undefined)return "";
+  if(v.range)return "";
+  if(typeof v==="boolean")return v?"TRUE":"FALSE";
+  if(typeof v==="number"){if(!isFinite(v))return "#DIV/0!";return Math.round(v*1e10)/1e10;}
+  return String(v);
+}
+
+/* ================= 网格渲染与框选 ================= */
+function renderGrid(q){
+  const table = $("grid");
+  const colCount = Math.max(q.data[0].length, 2);
+  const targetRow = q.data.length + 1;
+  const targetCol = 1;
+  let html = `<tr><th class="corner"></th>`;
+  for(let c=0;c<colCount;c++) html += `<th class="col-head">${COLS[c]}</th>`;
+  html += `</tr>`;
+  for(let r=1;r<=ROWS;r++){
+    html += `<tr><td class="row-head">${r}</td>`;
+    for(let c=0;c<colCount;c++){
+      const isTarget = r===targetRow && c===targetCol;
+      if(r < targetRow){
+        const v = q.data[r-1][c];
+        if(v !== undefined && v !== null){
+          const isNum = typeof v === "number";
+          html += `<td class="${isNum?"num":"text"}" data-r="${r}" data-c="${c}">${v}</td>`;
+        }else{
+          html += `<td class="text" data-r="${r}" data-c="${c}"></td>`;
+        }
+      }else{
+        html += isTarget
+          ? `<td class="target" data-r="${r}" data-c="${c}"></td>`
+          : `<td data-r="${r}" data-c="${c}"></td>`;
+      }
+    }
+    html += `</tr>`;
+  }
+  table.innerHTML = html;
+  $("addrBox").textContent = COLS[targetCol] + targetRow;
+  drag = null; repaintSel();
+}
+
+function rectOf(a,b){
+  return {r1:Math.min(a.r,b.r), r2:Math.max(a.r,b.r), c1:Math.min(a.c,b.c), c2:Math.max(a.c,b.c)};
+}
+function repaintSel(){
+  document.querySelectorAll("td[data-r]").forEach(td=>td.classList.remove("sel"));
+  if(!drag) return;
+  const {r1,r2,c1,c2}=rectOf(drag.start,drag.end);
+  for(let r=r1;r<=r2;r++) for(let c=c1;c<=c2;c++){
+    const td=document.querySelector(`td[data-r="${r}"][data-c="${c}"]`);
+    if(td) td.classList.add("sel");
+  }
+}
+function rangeStr(){
+  const {r1,r2,c1,c2}=rectOf(drag.start,drag.end);
+  const a=COLS[c1]+r1, b=COLS[c2]+r2;
+  return a===b ? a : `${a}:${b}`;
+}
+function insertRange(range){
+  const inp=$("formulaInput");
+  if(inp.disabled) return;
+  if(inp.value===""){ inp.value = "=" + range; }
+  else{
+    const s=inp.selectionStart ?? inp.value.length;
+    const e=inp.selectionEnd ?? s;
+    inp.value=inp.value.slice(0,s)+range+inp.value.slice(e);
+    inp.setSelectionRange(s+range.length,s+range.length);
+  }
+  renderParse(inp.value);
+  inp.focus();
+}
+const grid=$("grid");
+grid.addEventListener("mousedown", e=>{
+  const td=e.target.closest("td[data-r]");
+  if(!td) return;
+  e.preventDefault();
+  drag={start:{r:+td.dataset.r,c:+td.dataset.c}, end:{r:+td.dataset.r,c:+td.dataset.c}};
+  repaintSel();
+});
+grid.addEventListener("mouseover", e=>{
+  if(!drag) return;
+  const td=e.target.closest("td[data-r]");
+  if(!td) return;
+  drag.end={r:+td.dataset.r,c:+td.dataset.c};
+  repaintSel();
+});
+document.addEventListener("mouseup", ()=>{
+  if(!drag) return;
+  const range=rangeStr();
+  insertRange(range);
+  $("addrBox").textContent=range;
+  drag=null; repaintSel();
+});
+
+/* ================= 题目渲染 ================= */
+function renderQuestion(){
+  const entry = state.queue[state.idx];
+  const q = entry.q;
+  const [lvText, lvCls] = LEVEL[q.lv];
+  $("qIdx").textContent = state.idx + 1;
+  $("qTotal").textContent = state.queue.length;
+  renderAccuracy();
+  $("lvBadge").textContent = lvText; $("lvBadge").className = "badge " + lvCls;
+  $("catBadge").textContent = q.cat;
+  $("fnTag").textContent = q.fn;
+  const sx = $("syntaxBox"); sx.innerHTML = "";
+  const lab = document.createElement("span"); lab.className = "lab"; lab.textContent = "语法格式";
+  const code = document.createElement("code"); code.textContent = SYNTAX[q.fn] || "";
+  sx.append(lab, code);
+  $("task").textContent = q.title;
+  $("hintBox").classList.remove("show"); $("hintBox").textContent = "";
+  $("diagnosis").className = ""; $("diagnosis").innerHTML = '<span class="ph">提交后会在这里给出分型反馈：结构 / 引用 / 逻辑</span>';
+  $("endScreen").classList.remove("show");
+  renderGrid(q);
+  const input = $("formulaInput");
+  input.value = ""; input.disabled = false;
+  $("nextBtn").style.display = "none";
+  state.tries = 0; state.locked = false;
+  renderParse("");
+}
+
+/* ================= 判分与诊断 ================= */
+function showDiagnosis(issues, q){
+  const dg = $("diagnosis");
+  const first = issues[0];
+  dg.className = "dg dg-" + first.cat;
+  const cmp = first.cat === "logic"
+    ? `<div class="cmp">
+        <div><span class="lab">你的写法</span><code>${escapeHtml($("formulaInput").value)}</code></div>
+        <div><span class="lab">预期写法</span><code>${escapeHtml(q.answer)}</code></div>
+      </div>` : "";
+  dg.innerHTML = `🛠️ <b>${CATLAB[first.cat]}问题</b>：${escapeHtml(first.msg)}${cmp}`;
+}
+
+function check(){
+  if(state.locked) return;
+  const entry = state.queue[state.idx];
+  const q = entry.q;
+  const raw = $("formulaInput").value;
+  renderParse(raw);
+  const user = norm(raw);
+  const expected = [norm(q.answer), ...(q.accepted||[]).map(norm)];
+  state.tries++;
+
+  if(expected.includes(user)){
+    // 只有答对（当前题真正完成）才立即计入正确率
+    if(!Object.prototype.hasOwnProperty.call(state.results, entry.id)){
+      state.results[entry.id] = 1;
+      syncStats();
+    }
+    state.locked = true;
+    renderAccuracy();
+    // 答对后才在绿色单元格中显示公式结果
+    const target = document.querySelector("td.target");
+    if(target) target.textContent = fmtVal(safeEval(q.answer, q.data));
+    const dg = $("diagnosis");
+    dg.className = "dg dg-ok";
+    dg.innerHTML = `✅ 回答正确！<div class="ans">${escapeHtml(q.answer)}</div><div>${escapeHtml(q.explain)}</div>`;
+    $("formulaInput").disabled = true;
+    $("nextBtn").style.display = "";
+    $("nextBtn").focus();
+    persist();
+  }else{
+    if(!state.wrongIds.includes(entry.id)) state.wrongIds.push(entry.id);
+    const issues = diagnose(raw, q);
+    showDiagnosis(issues, q);
+    $("formulaInput").focus();
+    persist();
+  }
+}
+
+function next(){
+  const entry = state.queue[state.idx];
+  // 离开当前题：做过但没答对的题按“已完成（答错）”计；没作答直接跳过的题不计
+  if(entry && !Object.prototype.hasOwnProperty.call(state.results, entry.id) && state.wrongIds.includes(entry.id)){
+    state.results[entry.id] = 0;
+    syncStats();
+  }
+  state.idx++;
+  persist();
+  if(state.idx >= state.queue.length){ finish(); }
+  else renderQuestion();
+}
+
+function finish(){
+  document.querySelector(".col-left").style.display="none";
+  document.querySelector(".col-mid").style.display="none";
+  document.querySelector(".col-right").style.display="none";
+  const total = state.queue.length;
+  const pct = accuracy();
+  $("endTitle").textContent = pct >= 80 ? "🎉 太棒了，公式已经入门！" : pct >= 50 ? "👍 不错，再练一轮巩固一下" : "💪 别灰心，从入门题再练一轮";
+  $("endSub").textContent = `共 ${total} 题，已答 ${state.answered} 题，答对 ${state.score} 题，错题 ${state.wrongIds.length} 道，正确率 ${pct}%`;
+  $("endScreen").classList.add("show");
+  persist();
+}
+
+/* ================= 语法表 ================= */
+const SYNTAX = {
+  "SUM": "=SUM(区域)",
+  "AVERAGE": "=AVERAGE(区域)",
+  "MAX": "=MAX(区域)",
+  "MIN": "=MIN(区域)",
+  "COUNT": "=COUNT(区域)",
+  "COUNTA": "=COUNTA(区域)",
+  "MEDIAN": "=MEDIAN(区域)",
+  "LARGE": "=LARGE(区域,k)",
+  "SMALL": "=SMALL(区域,k)",
+  "LEFT": "=LEFT(文本,字符数)",
+  "RIGHT": "=RIGHT(文本,字符数)",
+  "LEN": "=LEN(文本)",
+  "TRIM": "=TRIM(文本)",
+  "ROUND": "=ROUND(数值,小数位数)",
+  "ROUNDUP": "=ROUNDUP(数值,小数位数)",
+  "ROUNDDOWN": "=ROUNDDOWN(数值,小数位数)",
+  "ABS": "=ABS(数值)",
+  "INT": "=INT(数值)",
+  "MOD": "=MOD(数值,除数)",
+  "POWER": "=POWER(底数,指数)",
+  "SQRT": "=SQRT(数值)",
+  "CEILING": "=CEILING(数值,倍数)",
+  "FLOOR": "=FLOOR(数值,倍数)",
+  "RANK": "=RANK(数值,区域,0)",
+  "SUMPRODUCT": "=SUMPRODUCT(区域1,区域2)",
+  "YEAR": "=YEAR(日期)",
+  "MONTH": "=MONTH(日期)",
+  "DAY": "=DAY(日期)",
+  "TODAY": "=TODAY()",
+  "NOW": "=NOW()",
+  "DATE": "=DATE(年,月,日)",
+  "EDATE": "=EDATE(日期,月数)",
+  "EOMONTH": "=EOMONTH(日期,0)",
+  "DATEDIF": "=DATEDIF(开始,结束,\"单位\")",
+  "WORKDAY": "=WORKDAY(开始,工作日天数)",
+  "NETWORKDAYS": "=NETWORKDAYS(开始,结束)",
+  "WEEKDAY": "=WEEKDAY(日期,2)",
+  "WEEKNUM": "=WEEKNUM(日期,2)",
+  "IF": "=IF(条件,成立时,不成立时)",
+  "IF 嵌套": "=IF(条件1,结果1,IF(条件2,结果2,结果3))",
+  "IFS": "=IFS(条件1,结果1,…,TRUE,兜底)",
+  "AND": "=IF(AND(条件1,条件2,…),成立时,不成立时)",
+  "IF+AND": "=IF(AND(条件1,条件2,…),成立时,不成立时)",
+  "OR": "=OR(条件1,条件2,…)",
+  "NOT": "=NOT(条件)",
+  "IFERROR": "=IFERROR(原公式,出错时显示)",
+  "IFNA": "=IFNA(原公式,查不到时显示)",
+  "COUNTIF": "=COUNTIF(区域,\"条件\")",
+  "SUMIF": "=SUMIF(条件区域,条件,求和区域)",
+  "AVERAGEIF": "=AVERAGEIF(条件区域,条件,平均区域)",
+  "COUNTIFS": "=COUNTIFS(区域1,条件1,区域2,条件2)",
+  "SUMIFS": "=SUMIFS(求和区域,条件区域1,条件1,…)",
+  "AVERAGEIFS": "=AVERAGEIFS(平均区域,条件区域1,条件1,…)",
+  "VLOOKUP": "=VLOOKUP(查找值,查找区域,返回第几列,0)",
+  "XLOOKUP": "=XLOOKUP(查找值,查找列,返回列,查不到时显示)",
+  "INDEX": "=INDEX(区域,行号)",
+  "MATCH": "=MATCH(查找值,区域,0)",
+  "INDEX+MATCH": "=INDEX(返回列,MATCH(查找值,查找列,0))",
+  "MID": "=MID(文本,起始位置,字符数)",
+  "SUBSTITUTE": "=SUBSTITUTE(文本,旧文本,新文本)",
+  "FIND": "=FIND(要找的字符,文本)",
+  "SEARCH": "=SEARCH(要找的字符,文本)",
+  "TEXT": "=TEXT(数值,\"格式代码\")",
+  "CONCAT": "=CONCAT(文本1,文本2,…)",
+  "TEXTJOIN": "=TEXTJOIN(分隔符,忽略空值,文本1,…)",
+  "编号拆分": "=LEFT(…)&\"-\"&RIGHT(…)",
+  "占比": "=部分/SUM(整列)",
+  "金额": "=ROUND(SUMPRODUCT(…),2)"
+};
+
+/* 函数候选下拉 */
+const FUNC_NAMES = [...new Set(BANK.map(q=>q.fn.split(" ")[0]))];
+let candActive = -1;
+function renderCand(word){
+  const list = $("candList");
+  if(!word){ list.classList.remove("show"); candActive=-1; return; }
+  const hit = FUNC_NAMES.filter(f => f.toUpperCase().includes(word.toUpperCase()));
+  if(!hit.length){ list.classList.remove("show"); candActive=-1; return; }
+  list.innerHTML = hit.map(f=>`<div data-fn="${f}">${f}</div>`).join("");
+  list.classList.add("show"); candActive = 0; paintCand();
+  list.querySelectorAll("div").forEach(d => d.onclick = ()=> pickCand(d.dataset.fn));
+}
+function paintCand(){
+  const list = $("candList");
+  [...list.children].forEach((d,i)=> d.classList.toggle("active", i===candActive));
+}
+function pickCand(fn){
+  const inp = $("formulaInput");
+  inp.value = "=" + fn + "()";
+  const pos = inp.value.length - 1;
+  inp.setSelectionRange(pos, pos);
+  renderParse(inp.value);
+  inp.focus();
+  $("candList").classList.remove("show"); candActive = -1;
+}
+
+/* ================= 事件绑定 ================= */
+$("checkBtn").onclick = check;
+$("nextBtn").onclick = ()=> next();
+$("hintBtn").onclick = ()=>{
+  const q = state.queue[state.idx];
+  const h = $("hintBox"); h.textContent = "💡 " + q.hint; h.classList.add("show");
+};
+$("skipBtn").onclick = ()=> next();
+$("restartBtn").onclick = ()=>{
+  document.querySelector(".col-left").style.display="";
+  document.querySelector(".col-mid").style.display="";
+  document.querySelector(".col-right").style.display="";
+  try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+  state.queue = buildQueue(); state.idx=0; state.score=0; state.answered=0; state.wrongIds=[]; state.results={};
+  renderQuestion();
+};
+$("formulaInput").addEventListener("keydown", e=>{
+  const list = $("candList");
+  const open = list.classList.contains("show") && list.children.length;
+  // 输入左括号（含全角）时自动补右括号，光标留在中间
+  if(e.key === "(" || e.key === "（"){
+    e.preventDefault();
+    const inp = e.target;
+    const s = inp.selectionStart ?? inp.value.length, ep = inp.selectionEnd ?? s;
+    inp.value = inp.value.slice(0,s) + "()" + inp.value.slice(ep);
+    inp.setSelectionRange(s+1, s+1);
+    renderParse(inp.value); renderCand(inp.value.replace(/^=/,""));
+    return;
+  }
+  if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+    if(!open) return;
+    e.preventDefault();
+    const n = list.children.length;
+    candActive = e.key==="ArrowDown" ? (candActive+1)%n : (candActive-1+n)%n;
+    paintCand(); return;
+  }
+  if(e.key === "Escape"){ list.classList.remove("show"); candActive=-1; return; }
+  if(e.key === "Enter"){
+    if(open && candActive >= 0){ pickCand(list.children[candActive].dataset.fn); return; }
+    e.preventDefault(); state.locked ? next() : check();
+  }
+});
+$("formulaInput").addEventListener("input", e=>{
+  const inp = e.target;
+  const clean = sanitize(inp.value);
+  if(clean !== inp.value){
+    const pos = inp.selectionStart;
+    inp.value = clean;
+    inp.setSelectionRange(Math.min(pos, clean.length), Math.min(pos, clean.length));
+  }
+  renderCand(inp.value.replace(/^=/,""));
+  renderParse(inp.value);
+});
+document.addEventListener("click", e=>{
+  if(!e.target.closest(".cand")) $("candList").classList.remove("show");
+});
+
+/* ================= 启动：优先恢复本地进度 ================= */
+const saved = loadPersist();
+if(saved){
+  state.queue = saved.ids.map(id => ({id, q:BANK[id]}));
+  state.results = saved.results || {};
+  syncStats();
+  state.idx = Math.min(saved.idx, BANK.length - 1);
+  state.wrongIds = saved.wrongIds || [];
+  // 刷新后跳过已计入结果的题，当前题始终是“正在做”的那一题
+  while(state.idx < state.queue.length &&
+        Object.prototype.hasOwnProperty.call(state.results, state.queue[state.idx].id)){
+    state.idx++;
+  }
+  if(state.idx >= state.queue.length){
+    state.idx = state.queue.length - 1;
+    renderQuestion();
+    finish();
+  }else{
+    renderQuestion();
+  }
+}else{
+  state.queue = buildQueue();
+  renderQuestion();
+}
+</script>
+</body>
+</html>
